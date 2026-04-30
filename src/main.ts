@@ -6,7 +6,7 @@ const WORDS = [
 ];
 
 // 游戏配置
-const TIME_PER_WORD = 30; // 每题30秒
+const GAME_TIME = 60; // 总共60秒
 
 // 游戏状态
 interface GameState {
@@ -14,27 +14,14 @@ interface GameState {
   timeLeft: number;
   timer: number | null;
   gameMode: 'start' | 'playing';
-  shuffledWord: string;
 }
 
 let state: GameState = {
   currentIndex: 0,
-  timeLeft: TIME_PER_WORD,
+  timeLeft: GAME_TIME,
   timer: null,
-  gameMode: 'start',
-  shuffledWord: ''
+  gameMode: 'start'
 };
-
-// 打乱字母
-function shuffleWord(word: string): string {
-  const letters = word.split('');
-  for (let i = letters.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [letters[i], letters[j]] = [letters[j], letters[i]];
-  }
-  const shuffled = letters.join('');
-  return shuffled === word ? shuffleWord(word) : shuffled;
-}
 
 // 开始界面
 function renderStartScreen(): string {
@@ -62,7 +49,7 @@ function renderStartScreen(): string {
               </li>
               <li class="flex items-start gap-3">
                 <span class="text-2xl">3️⃣</span>
-                <span>每题限时 <strong class="text-yellow-300">${TIME_PER_WORD} 秒</strong></span>
+                <span>游戏共 <strong class="text-yellow-300">${GAME_TIME} 秒</strong>，自己控制节奏</span>
               </li>
               <li class="flex items-start gap-3">
                 <span class="text-2xl">4️⃣</span>
@@ -92,20 +79,20 @@ function renderStartScreen(): string {
 // 游戏界面
 function renderGameScreen(): string {
   const currentWord = WORDS[state.currentIndex];
-  const progress = ((state.currentIndex) / WORDS.length) * 100;
-  const timerColor = state.timeLeft <= 10 ? 'text-red-400' : 'text-green-400';
+  const progress = (state.currentIndex / WORDS.length) * 100;
+  const timerColor = state.timeLeft <= 10 ? 'text-red-400 animate-pulse' : 'text-green-400';
 
   return `
     <div class="min-h-screen bg-gradient-to-br from-indigo-800 via-purple-800 to-pink-800 flex flex-col items-center justify-center p-4">
-      <!-- 顶部进度 -->
+      <!-- 顶部信息 -->
       <div class="w-full max-w-3xl mb-6">
         <div class="flex justify-between items-center text-white mb-3">
           <div class="text-xl">
-            <span class="opacity-70">第</span>
+            <span class="opacity-70">单词</span>
             <span class="text-2xl font-bold">${state.currentIndex + 1}</span>
             <span class="opacity-70">/ ${WORDS.length}</span>
           </div>
-          <div class="text-xl ${timerColor} font-bold">
+          <div class="text-3xl ${timerColor} font-bold">
             ${state.timeLeft}s
           </div>
         </div>
@@ -119,17 +106,8 @@ function renderGameScreen(): string {
         <p class="text-purple-200 text-xl mb-6">这个单词是：</p>
 
         <div class="mb-8">
-          <div class="inline-block bg-gradient-to-br from-yellow-400 to-orange-500 text-white text-6xl md:text-7xl font-bold px-12 py-6 rounded-2xl shadow-xl mb-6 tracking-wider">
+          <div class="inline-block bg-gradient-to-br from-yellow-400 to-orange-500 text-white text-6xl md:text-7xl font-bold px-12 py-6 rounded-2xl shadow-xl tracking-wider">
             ${currentWord}
-          </div>
-        </div>
-
-        <div class="bg-white/10 rounded-xl p-4 mb-6">
-          <p class="text-purple-200 mb-3">打乱的字母（辅助描述）：</p>
-          <div class="flex justify-center gap-2 flex-wrap">
-            ${state.shuffledWord.split('').map(letter => `
-              <span class="bg-white/20 text-white text-2xl px-3 py-1 rounded-lg font-mono tracking-widest">${letter.toUpperCase()}</span>
-            `).join('')}
           </div>
         </div>
 
@@ -139,10 +117,19 @@ function renderGameScreen(): string {
         </div>
       </div>
 
-      <!-- 底部提示 -->
+      <!-- 跳过按钮 -->
+      <div class="mt-8">
+        <button
+          id="skip-btn"
+          class="bg-white/20 hover:bg-white/30 text-white text-xl font-bold py-3 px-8 rounded-xl border border-white/30 transition-all"
+        >
+          跳过 →
+        </button>
+      </div>
+
+      <!-- 提示 -->
       <div class="mt-6 text-purple-200 text-center">
-        <p class="text-lg">⏱️ ${TIME_PER_WORD} 秒后自动进入下一题</p>
-        <p class="text-sm opacity-70 mt-2">猜词者在线下说出答案，描述者开始描述吧！</p>
+        <p class="text-sm opacity-70">猜词者在线下说出答案，描述者开始描述吧！</p>
       </div>
     </div>
   `;
@@ -153,14 +140,13 @@ function render(): void {
   const app = document.getElementById('app');
   if (!app) return;
 
-  switch (state.gameMode) {
-    case 'start':
-      app.innerHTML = renderStartScreen();
-      attachStartListeners();
-      break;
-    case 'playing':
-      app.innerHTML = renderGameScreen();
-      break;
+  if (state.gameMode === 'start') {
+    app.innerHTML = renderStartScreen();
+    attachStartListeners();
+  } else {
+    app.innerHTML = renderGameScreen();
+    attachGameListeners();
+    startTimer();
   }
 }
 
@@ -170,19 +156,17 @@ function attachStartListeners(): void {
   btn?.addEventListener('click', startGame);
 }
 
+function attachGameListeners(): void {
+  const skipBtn = document.getElementById('skip-btn');
+  skipBtn?.addEventListener('click', skipWord);
+}
+
 // 开始
 function startGame(): void {
   state.currentIndex = 0;
+  state.timeLeft = GAME_TIME;
   state.gameMode = 'playing';
-  loadWord();
-}
-
-// 加载单词
-function loadWord(): void {
-  state.shuffledWord = shuffleWord(WORDS[state.currentIndex]);
-  state.timeLeft = TIME_PER_WORD;
   render();
-  startTimer();
 }
 
 // 计时器
@@ -193,42 +177,45 @@ function startTimer(): void {
     state.timeLeft--;
 
     // 更新计时器显示
-    const timerEl = document.querySelector('.min-h-screen > .w-full.max-w-3xl .text-xl.font-bold');
+    const timerEl = document.querySelector('.text-3xl.font-bold');
     if (timerEl) {
       timerEl.textContent = `${state.timeLeft}s`;
-      timerEl.className = `text-xl font-bold ${state.timeLeft <= 10 ? 'text-red-400' : 'text-green-400'}`;
+      timerEl.className = `text-3xl font-bold ${state.timeLeft <= 10 ? 'text-red-400 animate-pulse' : 'text-green-400'}`;
     }
 
     // 进度条
-    const progress = ((state.currentIndex) / WORDS.length) * 100;
+    const progress = (state.currentIndex / WORDS.length) * 100;
     const progressBar = document.querySelector('.bg-white\\/20.h-2 > div');
     if (progressBar) {
       (progressBar as HTMLElement).style.width = `${progress}%`;
     }
 
     if (state.timeLeft <= 0) {
-      nextWord();
+      endGame();
     }
   }, 1000);
 }
 
-// 下一题
-function nextWord(): void {
-  if (state.timer) clearInterval(state.timer);
-
+// 跳过
+function skipWord(): void {
   state.currentIndex++;
-
   if (state.currentIndex >= WORDS.length) {
-    // 游戏结束
-    renderEndScreen();
-  } else {
-    loadWord();
+    endGame();
   }
 }
 
+// 结束游戏
+function endGame(): void {
+  if (state.timer) clearInterval(state.timer);
+  renderEndScreen();
+}
+
 // 结束界面
-function renderEndScreen(): string {
-  return `
+function renderEndScreen(): void {
+  const app = document.getElementById('app');
+  if (!app) return;
+
+  app.innerHTML = `
     <div class="min-h-screen bg-gradient-to-br from-emerald-600 via-teal-600 to-cyan-700 flex items-center justify-center p-4">
       <div class="max-w-3xl w-full">
         <div class="bg-white/15 backdrop-blur-xl rounded-3xl p-10 shadow-2xl border border-white/25 text-center">
@@ -258,15 +245,9 @@ function renderEndScreen(): string {
       </div>
     </div>
   `;
-}
 
-function renderEndScreenWithResult(): void {
-  const app = document.getElementById('app');
-  if (app) {
-    app.innerHTML = renderEndScreen();
-    const btn = document.getElementById('restart-btn');
-    btn?.addEventListener('click', resetGame);
-  }
+  const btn = document.getElementById('restart-btn');
+  btn?.addEventListener('click', resetGame);
 }
 
 // 重置
