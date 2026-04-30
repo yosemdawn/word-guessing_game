@@ -1,8 +1,24 @@
-// 英语单词列表
+// 英语单词列表（含中文翻译）
 const WORDS = [
-  'range', 'typical', 'fade', 'commercial', 'belief', 'ceremony',
-  'origin', 'figure', 'occasion', 'atmosphere', 'lunar', 'eve',
-  'envelopre', 'merry', 'respect', 'clap', 'crief', 'absolutely', 'represent'
+  { word: 'range', translation: '范围；山脉；射程' },
+  { word: 'typical', translation: '典型的；特有的' },
+  { word: 'fade', translation: '褪色；逐渐消失' },
+  { word: 'commercial', translation: '商业的；广告' },
+  { word: 'belief', translation: '信念；相信' },
+  { word: 'ceremony', translation: '仪式；典礼' },
+  { word: 'origin', translation: '起源；出身' },
+  { word: 'figure', translation: '数字；人物；身材' },
+  { word: 'occasion', translation: '场合；时机' },
+  { word: 'atmosphere', translation: '大气；气氛' },
+  { word: 'lunar', translation: '月亮的；阴历的' },
+  { word: 'eve', translation: '前夕；前夜' },
+  { word: 'envelopre', translation: '信封；包裹' },
+  { word: 'merry', translation: '愉快的；欢乐的' },
+  { word: 'respect', translation: '尊敬；尊重' },
+  { word: 'clap', translation: '鼓掌；拍手' },
+  { word: 'crief', translation: '悲痛；悲伤' },
+  { word: 'absolutely', translation: '绝对地；当然' },
+  { word: 'represent', translation: '代表；表示' }
 ];
 
 // 游戏配置
@@ -10,18 +26,32 @@ const GAME_TIME = 60; // 总共60秒
 
 // 游戏状态
 interface GameState {
+  shuffledWords: typeof WORDS;
   currentIndex: number;
   timeLeft: number;
   timer: number | null;
   gameMode: 'start' | 'playing';
+  showTranslation: boolean;
 }
 
 let state: GameState = {
+  shuffledWords: [],
   currentIndex: 0,
   timeLeft: GAME_TIME,
   timer: null,
-  gameMode: 'start'
+  gameMode: 'start',
+  showTranslation: false
 };
+
+// 随机打乱单词顺序
+function shuffleWords(): typeof WORDS {
+  const shuffled = [...WORDS];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled;
+}
 
 // 开始界面
 function renderStartScreen(): string {
@@ -53,7 +83,7 @@ function renderStartScreen(): string {
               </li>
               <li class="flex items-start gap-3">
                 <span class="text-2xl">4️⃣</span>
-                <span>共 <strong class="text-yellow-300">${WORDS.length}</strong> 个单词</span>
+                <span>共 <strong class="text-yellow-300">${WORDS.length}</strong> 个单词（随机顺序）</span>
               </li>
             </ul>
           </div>
@@ -78,8 +108,8 @@ function renderStartScreen(): string {
 
 // 游戏界面
 function renderGameScreen(): string {
-  const currentWord = WORDS[state.currentIndex];
-  const progress = (state.currentIndex / WORDS.length) * 100;
+  const current = state.shuffledWords[state.currentIndex];
+  const progress = (state.currentIndex / state.shuffledWords.length) * 100;
   const timerColor = state.timeLeft <= 10 ? 'text-red-400 animate-pulse' : 'text-green-400';
 
   return `
@@ -90,7 +120,7 @@ function renderGameScreen(): string {
           <div class="text-xl">
             <span class="opacity-70">单词</span>
             <span class="text-2xl font-bold">${state.currentIndex + 1}</span>
-            <span class="opacity-70">/ ${WORDS.length}</span>
+            <span class="opacity-70">/ ${state.shuffledWords.length}</span>
           </div>
           <div class="text-3xl ${timerColor} font-bold">
             ${state.timeLeft}s
@@ -105,23 +135,36 @@ function renderGameScreen(): string {
       <div class="bg-white/15 backdrop-blur-xl rounded-3xl p-12 shadow-2xl border border-white/20 text-center">
         <p class="text-purple-200 text-xl mb-6">这个单词是：</p>
 
-        <div class="mb-8">
+        <div class="mb-6">
           <div class="inline-block bg-gradient-to-br from-yellow-400 to-orange-500 text-white text-6xl md:text-7xl font-bold px-12 py-6 rounded-2xl shadow-xl tracking-wider">
-            ${currentWord}
+            ${current.word}
+          </div>
+        </div>
+
+        <!-- 翻译显示 -->
+        <div id="translation-box" class="${state.showTranslation ? 'block' : 'hidden'} mb-6">
+          <div class="bg-blue-500/40 rounded-xl px-6 py-4">
+            <p class="text-blue-200 text-xl font-bold">${current.translation}</p>
           </div>
         </div>
 
         <div class="text-purple-200">
           <span class="opacity-70">字母数量：</span>
-          <span class="text-yellow-300 font-bold text-xl">${currentWord.length}</span>
+          <span class="text-yellow-300 font-bold text-xl">${current.word.length}</span>
         </div>
       </div>
 
-      <!-- 跳过按钮 -->
-      <div class="mt-8">
+      <!-- 底部按钮 -->
+      <div class="mt-8 w-full max-w-3xl flex justify-end gap-4">
+        <button
+          id="translate-btn"
+          class="bg-blue-500 hover:bg-blue-600 text-white text-xl font-bold py-4 px-10 rounded-xl shadow-lg transition-all hover:scale-105"
+        >
+          📖 显示翻译
+        </button>
         <button
           id="skip-btn"
-          class="bg-white/20 hover:bg-white/30 text-white text-xl font-bold py-3 px-8 rounded-xl border border-white/30 transition-all"
+          class="bg-white/20 hover:bg-white/30 text-white text-xl font-bold py-4 px-10 rounded-xl border border-white/30 transition-all hover:scale-105"
         >
           跳过 →
         </button>
@@ -158,13 +201,26 @@ function attachStartListeners(): void {
 
 function attachGameListeners(): void {
   const skipBtn = document.getElementById('skip-btn');
+  const translateBtn = document.getElementById('translate-btn');
+
   skipBtn?.addEventListener('click', skipWord);
+
+  translateBtn?.addEventListener('click', () => {
+    state.showTranslation = !state.showTranslation;
+    const translationBox = document.getElementById('translation-box');
+    if (translationBox) {
+      translationBox.className = state.showTranslation ? 'block mb-6' : 'hidden';
+      translateBtn.textContent = state.showTranslation ? '📖 隐藏翻译' : '📖 显示翻译';
+    }
+  });
 }
 
 // 开始
 function startGame(): void {
+  state.shuffledWords = shuffleWords();
   state.currentIndex = 0;
   state.timeLeft = GAME_TIME;
+  state.showTranslation = false;
   state.gameMode = 'playing';
   render();
 }
@@ -184,7 +240,7 @@ function startTimer(): void {
     }
 
     // 进度条
-    const progress = (state.currentIndex / WORDS.length) * 100;
+    const progress = (state.currentIndex / state.shuffledWords.length) * 100;
     const progressBar = document.querySelector('.bg-white\\/20.h-2 > div');
     if (progressBar) {
       (progressBar as HTMLElement).style.width = `${progress}%`;
@@ -199,7 +255,8 @@ function startTimer(): void {
 // 跳过
 function skipWord(): void {
   state.currentIndex++;
-  if (state.currentIndex >= WORDS.length) {
+  state.showTranslation = false;
+  if (state.currentIndex >= state.shuffledWords.length) {
     endGame();
   }
 }
@@ -221,15 +278,16 @@ function renderEndScreen(): void {
         <div class="bg-white/15 backdrop-blur-xl rounded-3xl p-10 shadow-2xl border border-white/25 text-center">
           <div class="text-8xl mb-6">🎉</div>
           <h1 class="text-4xl md:text-5xl font-bold text-white mb-4">游戏结束！</h1>
-          <p class="text-2xl text-emerald-200 mb-10">全部 ${WORDS.length} 个单词已完成</p>
+          <p class="text-2xl text-emerald-200 mb-10">全部 ${state.shuffledWords.length} 个单词已完成</p>
 
           <div class="bg-white/10 rounded-2xl p-6 mb-8">
             <h2 class="text-2xl font-bold text-white mb-4">📝 单词回顾</h2>
-            <div class="grid grid-cols-3 md:grid-cols-4 gap-3">
-              ${WORDS.map((word, i) => `
-                <div class="bg-white/10 rounded-lg p-3">
+            <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
+              ${state.shuffledWords.map((item, i) => `
+                <div class="bg-white/10 rounded-lg p-3 text-left">
                   <div class="text-white/50 text-sm">${i + 1}</div>
-                  <div class="text-emerald-300 font-bold">${word}</div>
+                  <div class="text-emerald-300 font-bold">${item.word}</div>
+                  <div class="text-blue-300 text-sm">${item.translation}</div>
                 </div>
               `).join('')}
             </div>
