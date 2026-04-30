@@ -6,9 +6,9 @@ const WORDS = [
 ];
 
 // 游戏配置
-const TIME_PER_WORD = 30; // 每题30秒
-const SCORE_CORRECT = 100; // 正确得分
-const SCORE_TIME_BONUS = 10; // 时间奖励每秒10分
+const TIME_PER_WORD = 60; // 每题60秒
+const SCORE_CORRECT = 100;
+const SCORE_TIME_BONUS = 5;
 
 // 游戏状态
 interface GameState {
@@ -17,10 +17,10 @@ interface GameState {
   correctCount: number;
   wrongCount: number;
   timeLeft: number;
-  isPlaying: boolean;
-  shuffledWord: string;
   timer: number | null;
-  gameMode: 'start' | 'playing' | 'result';
+  gameMode: 'start' | 'describer' | 'guesser' | 'result';
+  shuffledWord: string;
+  showWord: boolean;
 }
 
 let state: GameState = {
@@ -29,269 +29,301 @@ let state: GameState = {
   correctCount: 0,
   wrongCount: 0,
   timeLeft: TIME_PER_WORD,
-  isPlaying: false,
-  shuffledWord: '',
   timer: null,
-  gameMode: 'start'
+  gameMode: 'start',
+  shuffledWord: '',
+  showWord: false
 };
 
-// 打乱字母函数
+// 打乱字母
 function shuffleWord(word: string): string {
   const letters = word.split('');
   for (let i = letters.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [letters[i], letters[j]] = [letters[j], letters[i]];
   }
-  // 确保打乱后的单词和原单词不同
   const shuffled = letters.join('');
   return shuffled === word ? shuffleWord(word) : shuffled;
 }
 
-// 渲染开始界面
+// 开始界面
 function renderStartScreen(): string {
   return `
-    <div class="min-h-screen bg-gradient-to-br from-purple-600 via-blue-600 to-indigo-700 flex items-center justify-center p-4">
-      <div class="max-w-2xl w-full">
-        <div class="bg-white/10 backdrop-blur-lg rounded-3xl p-8 shadow-2xl border border-white/20">
-          <!-- 标题 -->
-          <div class="text-center mb-8">
+    <div class="min-h-screen bg-gradient-to-br from-violet-600 via-purple-600 to-pink-600 flex items-center justify-center p-4">
+      <div class="max-w-3xl w-full">
+        <div class="bg-white/15 backdrop-blur-xl rounded-3xl p-10 shadow-2xl border border-white/25">
+          <div class="text-center mb-10">
             <h1 class="text-5xl md:text-6xl font-bold text-white mb-4 drop-shadow-lg">
-              英语猜词大赛
+              双人英语猜词
             </h1>
-            <p class="text-xl text-blue-100">
-              测试你的英语词汇量
-            </p>
+            <p class="text-2xl text-purple-100">一人描述，一人猜词</p>
           </div>
 
-          <!-- 游戏说明 -->
           <div class="bg-white/10 rounded-2xl p-6 mb-8">
-            <h2 class="text-2xl font-bold text-white mb-4 flex items-center gap-2">
-              <span class="text-3xl">📖</span> 游戏规则
+            <h2 class="text-2xl font-bold text-white mb-4 flex items-center gap-3">
+              <span>👥</span> 游戏规则
             </h2>
-            <ul class="space-y-3 text-blue-100">
+            <ul class="space-y-4 text-purple-100 text-lg">
               <li class="flex items-start gap-3">
                 <span class="text-2xl">1️⃣</span>
-                <span>系统会显示一个打乱字母顺序的单词</span>
+                <div>
+                  <strong class="text-yellow-300">描述者</strong>：看到单词后，用语言描述（不能说出单词本身）
+                </div>
               </li>
               <li class="flex items-start gap-3">
                 <span class="text-2xl">2️⃣</span>
-                <span>根据提示猜出正确的英语单词</span>
+                <div>
+                  <strong class="text-green-300">猜词者</strong>：根据描述输入正确答案
+                </div>
               </li>
               <li class="flex items-start gap-3">
                 <span class="text-2xl">3️⃣</span>
-                <span>每题限时 ${TIME_PER_WORD} 秒，越快答对分数越高</span>
+                <div>每题限时 ${TIME_PER_WORD} 秒，答对得分，时间越短奖励越高</div>
               </li>
               <li class="flex items-start gap-3">
                 <span class="text-2xl">4️⃣</span>
-                <span>共有 ${WORDS.length} 个单词等你挑战</span>
+                <div>共 ${WORDS.length} 个单词，两人通力合作！</div>
               </li>
             </ul>
           </div>
 
-          <!-- 开始按钮 -->
+          <div class="bg-blue-500/20 rounded-xl p-4 mb-8 text-center">
+            <p class="text-blue-200 text-lg">
+              💡 提示：描述者可以用同义词、反义词、例句等方式暗示
+            </p>
+          </div>
+
           <button
             id="start-btn"
-            class="w-full bg-gradient-to-r from-green-400 to-emerald-500 hover:from-green-500 hover:to-emerald-600 text-white text-2xl font-bold py-4 px-8 rounded-2xl shadow-lg transform hover:scale-105 transition-all duration-200"
+            class="w-full bg-gradient-to-r from-green-400 to-emerald-500 hover:from-green-500 hover:to-emerald-600 text-white text-2xl font-bold py-5 px-8 rounded-2xl shadow-xl transform hover:scale-[1.02] transition-all duration-200"
           >
-            开始挑战
+            开始游戏
           </button>
-
-          <!-- 单词数量 -->
-          <div class="mt-6 text-center text-blue-200">
-            <p>准备好测试你的词汇量了吗？</p>
-          </div>
         </div>
       </div>
     </div>
   `;
 }
 
-// 渲染游戏界面
-function renderGameScreen(): string {
+// 描述者界面
+function renderDescriberScreen(): string {
   const currentWord = WORDS[state.currentIndex];
   const progress = ((state.currentIndex) / WORDS.length) * 100;
 
   return `
-    <div class="min-h-screen bg-gradient-to-br from-indigo-800 via-purple-800 to-pink-800 flex items-center justify-center p-4">
+    <div class="min-h-screen bg-gradient-to-br from-indigo-700 via-purple-700 to-pink-700 flex items-center justify-center p-4">
       <div class="max-w-4xl w-full">
-        <!-- 顶部状态栏 -->
-        <div class="bg-white/10 backdrop-blur-lg rounded-2xl p-4 mb-6 border border-white/20">
-          <div class="flex justify-between items-center mb-3">
-            <div class="text-white">
+        <!-- 顶部信息 -->
+        <div class="bg-white/15 backdrop-blur-lg rounded-2xl p-4 mb-6 border border-white/20">
+          <div class="flex justify-between items-center text-white">
+            <div class="flex items-center gap-2">
+              <span class="text-2xl">👀</span>
+              <span class="text-xl font-bold">描述者区域</span>
+            </div>
+            <div>
               <span class="text-sm opacity-80">题目</span>
-              <span class="text-2xl font-bold ml-2">${state.currentIndex + 1} / ${WORDS.length}</span>
+              <span class="text-xl font-bold ml-2">${state.currentIndex + 1} / ${WORDS.length}</span>
             </div>
-            <div class="text-white">
+            <div>
               <span class="text-sm opacity-80">得分</span>
-              <span class="text-2xl font-bold ml-2 text-yellow-300">${state.score}</span>
+              <span class="text-xl font-bold ml-2 text-yellow-300">${state.score}</span>
             </div>
-            <div class="text-white">
-              <span class="text-sm opacity-80">剩余时间</span>
-              <span id="timer" class="text-2xl font-bold ml-2 ${state.timeLeft <= 10 ? 'text-red-400 animate-pulse' : 'text-green-400'}">
-                ${state.timeLeft}s
-              </span>
+            <div id="timer" class="${state.timeLeft <= 15 ? 'text-red-400' : 'text-green-400'}">
+              <span class="text-sm opacity-80">剩余</span>
+              <span class="text-xl font-bold ml-2">${state.timeLeft}s</span>
             </div>
           </div>
-          <!-- 进度条 -->
-          <div class="w-full bg-white/20 rounded-full h-2">
-            <div
-              class="bg-gradient-to-r from-green-400 to-emerald-500 h-2 rounded-full transition-all duration-300"
-              style="width: ${progress}%"
-            ></div>
+          <div class="w-full bg-white/20 rounded-full h-2 mt-3">
+            <div class="bg-gradient-to-r from-yellow-400 to-orange-500 h-2 rounded-full transition-all" style="width: ${progress}%"></div>
           </div>
         </div>
 
-        <!-- 游戏卡片 -->
-        <div class="bg-white/10 backdrop-blur-lg rounded-3xl p-8 shadow-2xl border border-white/20">
-          <!-- 提示 -->
-          <div class="text-center mb-6">
-            <p class="text-blue-200 text-lg">请猜出这个打乱的单词：</p>
+        <!-- 单词卡片 -->
+        <div class="bg-white/15 backdrop-blur-xl rounded-3xl p-8 border border-white/20 text-center">
+          <p class="text-purple-200 text-xl mb-4">请描述这个单词（不能说出单词本身！）</p>
+
+          <div class="mb-8">
+            <div class="inline-block bg-gradient-to-br from-yellow-400 to-orange-500 text-white text-5xl md:text-6xl font-bold px-8 py-4 rounded-2xl shadow-xl mb-6">
+              ${currentWord}
+            </div>
+            <div class="text-purple-200">
+              字母数量: <span class="text-yellow-300 font-bold text-xl">${currentWord.length}</span> 个字母
+            </div>
           </div>
 
-          <!-- 打乱的字母 -->
-          <div class="flex justify-center gap-3 mb-8 flex-wrap" id="shuffled-letters">
-            ${state.shuffledWord.split('').map((letter, index) => `
-              <div
-                class="w-14 h-14 md:w-16 md:h-16 bg-gradient-to-br from-yellow-400 to-orange-500 rounded-xl flex items-center justify-center text-3xl md:text-4xl font-bold text-white shadow-lg transform hover:scale-110 transition-transform"
-                style="animation: bounceIn 0.5s ease-out ${index * 0.1}s both"
-              >
-                ${letter.toUpperCase()}
-              </div>
-            `).join('')}
+          <div class="bg-white/10 rounded-xl p-4 mb-6">
+            <p class="text-purple-200 mb-2">打乱的字母（辅助描述）：</p>
+            <div class="flex justify-center gap-2 flex-wrap">
+              ${state.shuffledWord.split('').map(letter => `
+                <span class="bg-white/20 text-white text-2xl px-3 py-1 rounded-lg font-mono">${letter.toUpperCase()}</span>
+              `).join('')}
+            </div>
           </div>
 
-          <!-- 提示框 -->
-          <div class="bg-white/10 rounded-xl p-4 mb-6 text-center">
-            <p class="text-blue-200 text-sm">
-              提示：单词由 <span class="text-yellow-300 font-bold text-lg">${currentWord.length}</span> 个字母组成
+          <div class="bg-blue-500/30 rounded-xl p-4 mb-6">
+            <p class="text-blue-200 text-lg">
+              💡 用同义词、反义词、例句等方式描述，让队友猜出来！
             </p>
           </div>
 
-          <!-- 输入框 -->
+          <button
+            id="next-btn"
+            class="bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white text-xl font-bold py-4 px-8 rounded-xl shadow-lg transform hover:scale-105 transition-all"
+          >
+            传给猜词者 →
+          </button>
+        </div>
+
+        <div class="text-center mt-6 text-purple-200 text-sm">
+          👆 描述者看完单词后，点击按钮让猜词者作答
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// 猜词者界面
+function renderGuesserScreen(): string {
+  const progress = ((state.currentIndex) / WORDS.length) * 100;
+
+  return `
+    <div class="min-h-screen bg-gradient-to-br from-teal-600 via-emerald-600 to-green-700 flex items-center justify-center p-4">
+      <div class="max-w-4xl w-full">
+        <!-- 顶部信息 -->
+        <div class="bg-white/15 backdrop-blur-lg rounded-2xl p-4 mb-6 border border-white/20">
+          <div class="flex justify-between items-center text-white">
+            <div class="flex items-center gap-2">
+              <span class="text-2xl">🤔</span>
+              <span class="text-xl font-bold">猜词者区域</span>
+            </div>
+            <div>
+              <span class="text-sm opacity-80">题目</span>
+              <span class="text-xl font-bold ml-2">${state.currentIndex + 1} / ${WORDS.length}</span>
+            </div>
+            <div>
+              <span class="text-sm opacity-80">得分</span>
+              <span class="text-xl font-bold ml-2 text-yellow-300">${state.score}</span>
+            </div>
+            <div id="timer" class="${state.timeLeft <= 15 ? 'text-red-400' : 'text-green-400'}">
+              <span class="text-sm opacity-80">剩余</span>
+              <span class="text-xl font-bold ml-2">${state.timeLeft}s</span>
+            </div>
+          </div>
+          <div class="w-full bg-white/20 rounded-full h-2 mt-3">
+            <div class="bg-gradient-to-r from-green-400 to-emerald-500 h-2 rounded-full transition-all" style="width: ${progress}%"></div>
+          </div>
+        </div>
+
+        <!-- 猜词卡片 -->
+        <div class="bg-white/15 backdrop-blur-xl rounded-3xl p-8 border border-white/20 text-center">
+          <div class="mb-8">
+            <div class="text-4xl mb-4">🎯</div>
+            <p class="text-emerald-100 text-2xl mb-6">
+              根据队友的描述，猜出正确的单词！
+            </p>
+          </div>
+
+          <!-- 输入区域 -->
           <div class="mb-6">
             <input
               type="text"
               id="guess-input"
-              class="w-full px-6 py-4 text-2xl text-center bg-white/90 rounded-xl focus:outline-none focus:ring-4 focus:ring-yellow-400 uppercase"
-              placeholder="输入你的答案..."
+              class="w-full px-6 py-4 text-3xl text-center bg-white/90 rounded-xl focus:outline-none focus:ring-4 focus:ring-yellow-400 uppercase font-bold"
+              placeholder="输入答案..."
               autocomplete="off"
               autofocus
             />
           </div>
 
-          <!-- 提交按钮 -->
           <button
             id="submit-btn"
-            class="w-full bg-gradient-to-r from-green-400 to-emerald-500 hover:from-green-500 hover:to-emerald-600 text-white text-xl font-bold py-4 px-8 rounded-xl shadow-lg transform hover:scale-105 transition-all duration-200"
+            class="w-full bg-gradient-to-r from-green-400 to-emerald-500 hover:from-green-500 hover:to-emerald-600 text-white text-2xl font-bold py-4 px-8 rounded-xl shadow-lg transform hover:scale-105 transition-all mb-4"
           >
-            确认答案
+            提交答案
           </button>
 
-          <!-- 提示信息 -->
-          <div id="feedback" class="mt-4 text-center text-lg font-semibold hidden"></div>
+          <div id="feedback" class="hidden text-xl font-bold"></div>
+
+          <div class="mt-6 bg-blue-500/20 rounded-xl p-4">
+            <p class="text-blue-200">
+              💡 注意：只有描述者能看到单词和提示，好好听描述哦！
+            </p>
+          </div>
         </div>
 
-        <!-- 底部信息 -->
-        <div class="mt-6 flex justify-center gap-4 text-white/80">
-          <div class="flex items-center gap-2">
-            <span class="text-green-400 text-xl">✓</span>
-            <span>正确: ${state.correctCount}</span>
-          </div>
-          <div class="flex items-center gap-2">
-            <span class="text-red-400 text-xl">✗</span>
-            <span>错误: ${state.wrongCount}</span>
-          </div>
+        <div class="text-center mt-6 text-emerald-200 text-sm">
+          ⏱️ 加油！时间在流逝！
         </div>
       </div>
     </div>
   `;
 }
 
-// 渲染结果界面
+// 结果界面
 function renderResultScreen(): string {
   const totalWords = WORDS.length;
   const accuracy = Math.round((state.correctCount / totalWords) * 100);
 
-  // 根据得分给出评价
-  let evaluation = '';
   let emoji = '';
-  if (state.score >= 1800) {
-    evaluation = '太厉害了！你是词汇大师！';
+  let message = '';
+  if (accuracy >= 80) {
     emoji = '🏆';
-  } else if (state.score >= 1500) {
-    evaluation = '表现优秀！继续保持！';
+    message = '太厉害了！默契满分！';
+  } else if (accuracy >= 60) {
     emoji = '🌟';
-  } else if (state.score >= 1000) {
-    evaluation = '不错的成绩，继续加油！';
+    message = '表现不错！继续加油！';
+  } else if (accuracy >= 40) {
     emoji = '💪';
+    message = '还不错，再接再厉！';
   } else {
-    evaluation = '还需要多加练习哦！';
     emoji = '📚';
+    message = '多练练，下次会更好！';
   }
 
   return `
-    <div class="min-h-screen bg-gradient-to-br from-emerald-600 via-teal-600 to-cyan-700 flex items-center justify-center p-4">
-      <div class="max-w-2xl w-full">
-        <div class="bg-white/10 backdrop-blur-lg rounded-3xl p-8 shadow-2xl border border-white/20">
-          <!-- 标题 -->
-          <div class="text-center mb-8">
+    <div class="min-h-screen bg-gradient-to-br from-cyan-600 via-blue-600 to-indigo-700 flex items-center justify-center p-4">
+      <div class="max-w-3xl w-full">
+        <div class="bg-white/15 backdrop-blur-xl rounded-3xl p-10 border border-white/25">
+          <div class="text-center mb-10">
             <div class="text-8xl mb-4">${emoji}</div>
-            <h1 class="text-4xl md:text-5xl font-bold text-white mb-2">
-              游戏结束
-            </h1>
-            <p class="text-2xl text-emerald-200">
-              ${evaluation}
-            </p>
+            <h1 class="text-4xl md:text-5xl font-bold text-white mb-2">游戏结束！</h1>
+            <p class="text-2xl text-cyan-200">${message}</p>
           </div>
 
-          <!-- 统计数据 -->
-          <div class="bg-white/10 rounded-2xl p-6 mb-8">
-            <div class="grid grid-cols-2 gap-6">
-              <div class="text-center">
-                <div class="text-5xl font-bold text-yellow-300 mb-2">
-                  ${state.score}
-                </div>
-                <div class="text-emerald-200">总得分</div>
-              </div>
-              <div class="text-center">
-                <div class="text-5xl font-bold text-blue-300 mb-2">
-                  ${accuracy}%
-                </div>
-                <div class="text-emerald-200">正确率</div>
-              </div>
-              <div class="text-center">
-                <div class="text-5xl font-bold text-green-400 mb-2">
-                  ${state.correctCount}
-                </div>
-                <div class="text-emerald-200">答对</div>
-              </div>
-              <div class="text-center">
-                <div class="text-5xl font-bold text-red-400 mb-2">
-                  ${state.wrongCount}
-                </div>
-                <div class="text-emerald-200">答错</div>
-              </div>
+          <div class="grid grid-cols-2 gap-6 mb-8">
+            <div class="bg-white/10 rounded-2xl p-6 text-center">
+              <div class="text-5xl font-bold text-yellow-300 mb-2">${state.score}</div>
+              <div class="text-white/80">总得分</div>
+            </div>
+            <div class="bg-white/10 rounded-2xl p-6 text-center">
+              <div class="text-5xl font-bold text-green-400 mb-2">${state.correctCount}</div>
+              <div class="text-white/80">答对</div>
+            </div>
+            <div class="bg-white/10 rounded-2xl p-6 text-center">
+              <div class="text-5xl font-bold text-red-400 mb-2">${state.wrongCount}</div>
+              <div class="text-white/80">答错/超时</div>
+            </div>
+            <div class="bg-white/10 rounded-2xl p-6 text-center">
+              <div class="text-5xl font-bold text-blue-300 mb-2">${accuracy}%</div>
+              <div class="text-white/80">正确率</div>
             </div>
           </div>
 
-          <!-- 正确答案列表 -->
           <div class="bg-white/10 rounded-2xl p-6 mb-8">
-            <h2 class="text-2xl font-bold text-white mb-4 flex items-center gap-2">
-              <span>📝</span> 答案回顾
-            </h2>
-            <div class="grid grid-cols-2 md:grid-cols-3 gap-3 max-h-60 overflow-y-auto">
-              ${WORDS.map((word, index) => `
+            <h2 class="text-2xl font-bold text-white mb-4">📝 答案回顾</h2>
+            <div class="grid grid-cols-3 md:grid-cols-4 gap-3">
+              ${WORDS.map((word, i) => `
                 <div class="bg-white/10 rounded-lg p-3 text-center">
-                  <div class="text-emerald-300 font-bold">${index + 1}. ${word}</div>
+                  <div class="text-white/60 text-sm">${i + 1}</div>
+                  <div class="text-emerald-300 font-bold">${word}</div>
                 </div>
               `).join('')}
             </div>
           </div>
 
-          <!-- 重新开始按钮 -->
           <button
             id="restart-btn"
-            class="w-full bg-gradient-to-r from-blue-400 to-indigo-500 hover:from-blue-500 hover:to-indigo-600 text-white text-2xl font-bold py-4 px-8 rounded-2xl shadow-lg transform hover:scale-105 transition-all duration-200"
+            class="w-full bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white text-2xl font-bold py-4 px-8 rounded-2xl shadow-xl transform hover:scale-[1.02] transition-all"
           >
             再来一局
           </button>
@@ -301,7 +333,7 @@ function renderResultScreen(): string {
   `;
 }
 
-// 渲染应用
+// 渲染
 function render(): void {
   const app = document.getElementById('app');
   if (!app) return;
@@ -311,9 +343,13 @@ function render(): void {
       app.innerHTML = renderStartScreen();
       attachStartListeners();
       break;
-    case 'playing':
-      app.innerHTML = renderGameScreen();
-      attachGameListeners();
+    case 'describer':
+      app.innerHTML = renderDescriberScreen();
+      attachDescriberListeners();
+      break;
+    case 'guesser':
+      app.innerHTML = renderGuesserScreen();
+      attachGuesserListeners();
       break;
     case 'result':
       app.innerHTML = renderResultScreen();
@@ -322,39 +358,33 @@ function render(): void {
   }
 }
 
-// 附加开始界面事件监听
+// 事件绑定
 function attachStartListeners(): void {
-  const startBtn = document.getElementById('start-btn');
-  if (startBtn) {
-    startBtn.addEventListener('click', startGame);
-  }
+  const btn = document.getElementById('start-btn');
+  btn?.addEventListener('click', startGame);
 }
 
-// 附加游戏界面事件监听
-function attachGameListeners(): void {
+function attachDescriberListeners(): void {
+  const btn = document.getElementById('next-btn');
+  btn?.addEventListener('click', () => {
+    state.gameMode = 'guesser';
+    render();
+  });
+}
+
+function attachGuesserListeners(): void {
   const input = document.getElementById('guess-input') as HTMLInputElement;
   const submitBtn = document.getElementById('submit-btn');
 
-  if (input) {
-    input.addEventListener('keypress', (e) => {
-      if (e.key === 'Enter') {
-        checkAnswer();
-      }
-    });
-    input.focus();
-  }
-
-  if (submitBtn) {
-    submitBtn.addEventListener('click', checkAnswer);
-  }
+  input?.addEventListener('keypress', (e) => {
+    if (e.key === 'Enter') checkAnswer();
+  });
+  submitBtn?.addEventListener('click', checkAnswer);
 }
 
-// 附加结果界面事件监听
 function attachResultListeners(): void {
-  const restartBtn = document.getElementById('restart-btn');
-  if (restartBtn) {
-    restartBtn.addEventListener('click', resetGame);
-  }
+  const btn = document.getElementById('restart-btn');
+  btn?.addEventListener('click', resetGame);
 }
 
 // 开始游戏
@@ -363,38 +393,27 @@ function startGame(): void {
   state.score = 0;
   state.correctCount = 0;
   state.wrongCount = 0;
-  state.gameMode = 'playing';
+  state.gameMode = 'describer';
   loadWord();
 }
 
 // 加载单词
 function loadWord(): void {
-  const currentWord = WORDS[state.currentIndex];
-  state.shuffledWord = shuffleWord(currentWord);
+  const word = WORDS[state.currentIndex];
+  state.shuffledWord = shuffleWord(word);
   state.timeLeft = TIME_PER_WORD;
-  state.isPlaying = true;
-
+  state.showWord = false;
   render();
   startTimer();
 }
 
-// 开始计时器
+// 计时器
 function startTimer(): void {
-  if (state.timer) {
-    clearInterval(state.timer);
-  }
+  if (state.timer) clearInterval(state.timer);
 
   state.timer = window.setInterval(() => {
     state.timeLeft--;
-
-    const timerElement = document.getElementById('timer');
-    if (timerElement) {
-      timerElement.textContent = `${state.timeLeft}s`;
-      if (state.timeLeft <= 10) {
-        timerElement.classList.add('text-red-400', 'animate-pulse');
-        timerElement.classList.remove('text-green-400');
-      }
-    }
+    updateTimerDisplay();
 
     if (state.timeLeft <= 0) {
       handleTimeout();
@@ -402,18 +421,26 @@ function startTimer(): void {
   }, 1000);
 }
 
-// 处理超时
-function handleTimeout(): void {
-  if (state.timer) {
-    clearInterval(state.timer);
+// 更新计时器显示
+function updateTimerDisplay(): void {
+  const timerEl = document.getElementById('timer');
+  if (timerEl) {
+    timerEl.innerHTML = `
+      <span class="text-sm opacity-80">剩余</span>
+      <span class="text-xl font-bold ml-2 ${state.timeLeft <= 15 ? 'text-red-400' : 'text-green-400'}">${state.timeLeft}s</span>
+    `;
   }
-  state.wrongCount++;
+}
 
-  showFeedback('时间到！正确答案是：' + WORDS[state.currentIndex], 'error');
+// 超时处理
+function handleTimeout(): void {
+  clearTimer();
+  state.wrongCount++;
+  showFeedback('超时了！正确答案是：' + WORDS[state.currentIndex], 'error');
 
   setTimeout(() => {
     nextWord();
-  }, 2000);
+  }, 2500);
 }
 
 // 检查答案
@@ -422,31 +449,24 @@ function checkAnswer(): void {
   const feedback = document.getElementById('feedback');
   if (!input || !feedback) return;
 
-  const userAnswer = input.value.trim().toLowerCase();
-  const correctAnswer = WORDS[state.currentIndex];
+  const answer = input.value.trim().toLowerCase();
+  const correct = WORDS[state.currentIndex];
 
-  if (userAnswer === correctAnswer) {
-    // 正确
-    if (state.timer) {
-      clearInterval(state.timer);
-    }
-
-    const timeBonus = state.timeLeft * SCORE_TIME_BONUS;
-    const points = SCORE_CORRECT + timeBonus;
+  if (answer === correct) {
+    clearTimer();
+    const bonus = state.timeLeft * SCORE_TIME_BONUS;
+    const points = SCORE_CORRECT + bonus;
     state.score += points;
     state.correctCount++;
-
-    showFeedback(`正确！+${points}分 (含时间奖励: +${timeBonus}分)`, 'success');
+    showFeedback(`正确！+${points}分 (含时间奖励 +${bonus})`, 'success');
 
     setTimeout(() => {
       nextWord();
-    }, 1500);
+    }, 2000);
   } else {
-    // 错误
-    feedback.textContent = '答案不正确，再试试！';
-    feedback.className = 'mt-4 text-center text-lg font-semibold text-red-400';
+    feedback.textContent = '不对哦，再想想！';
+    feedback.className = 'text-xl font-bold text-red-400';
     feedback.classList.remove('hidden');
-
     input.value = '';
     input.focus();
   }
@@ -457,7 +477,7 @@ function showFeedback(message: string, type: 'success' | 'error'): void {
   const feedback = document.getElementById('feedback');
   if (feedback) {
     feedback.textContent = message;
-    feedback.className = `mt-4 text-center text-lg font-semibold ${type === 'success' ? 'text-green-400' : 'text-red-400'}`;
+    feedback.className = `text-xl font-bold ${type === 'success' ? 'text-green-400' : 'text-red-400'}`;
     feedback.classList.remove('hidden');
   }
 }
@@ -465,59 +485,29 @@ function showFeedback(message: string, type: 'success' | 'error'): void {
 // 下一题
 function nextWord(): void {
   state.currentIndex++;
-
   if (state.currentIndex >= WORDS.length) {
     state.gameMode = 'result';
-    if (state.timer) {
-      clearInterval(state.timer);
-    }
+    clearTimer();
   } else {
+    state.gameMode = 'describer';
     loadWord();
   }
-
   render();
 }
 
-// 重置游戏
+// 重置
 function resetGame(): void {
   state.gameMode = 'start';
   render();
 }
 
-// 添加CSS动画
-const style = document.createElement('style');
-style.textContent = `
-  @keyframes bounceIn {
-    0% {
-      opacity: 0;
-      transform: scale(0.3);
-    }
-    50% {
-      opacity: 1;
-      transform: scale(1.05);
-    }
-    70% {
-      transform: scale(0.9);
-    }
-    100% {
-      transform: scale(1);
-    }
+// 清理计时器
+function clearTimer(): void {
+  if (state.timer) {
+    clearInterval(state.timer);
+    state.timer = null;
   }
-
-  @keyframes pulse {
-    0%, 100% {
-      opacity: 1;
-    }
-    50% {
-      opacity: 0.5;
-    }
-  }
-
-  .animate-pulse {
-    animation: pulse 1s ease-in-out infinite;
-  }
-`;
-document.head.appendChild(style);
+}
 
 // 初始化
 document.addEventListener('DOMContentLoaded', () => {
