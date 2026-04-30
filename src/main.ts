@@ -258,6 +258,13 @@ function skipWord(): void {
   state.showTranslation = false;
   if (state.currentIndex >= state.shuffledWords.length) {
     endGame();
+  } else {
+    // 重新渲染界面
+    const app = document.getElementById('app');
+    if (app) {
+      app.innerHTML = renderGameScreen();
+      attachGameListeners();
+    }
   }
 }
 
