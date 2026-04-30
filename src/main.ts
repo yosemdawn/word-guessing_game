@@ -22,7 +22,7 @@ const WORDS = [
 ];
 
 // 游戏配置
-const GAME_TIME = 60; // 总共60秒
+const GAME_TIME = 40; // 总共40秒
 
 // 游戏状态
 interface GameState {
@@ -32,8 +32,8 @@ interface GameState {
   timer: number | null;
   gameMode: 'start' | 'playing' | 'result';
   showTranslation: boolean;
-  correctWords: string[];  // 答对的单词
-  wrongWords: string[];  // 答错的单词
+  correctWords: string[];
+  wrongWords: string[];
 }
 
 let state: GameState = {
@@ -83,7 +83,7 @@ function renderStartScreen(): string {
               </li>
               <li class="flex items-start gap-3">
                 <span class="text-2xl">3️⃣</span>
-                <span>答对点<strong class="text-green-300">✓ 对</strong>，答错点<strong class="text-red-400">✗ 错</strong></span>
+                <span>答对点<strong class="text-green-300">✓ 对</strong>，答错点<strong class="text-red-400">✗ 错</strong>，自动进入下一题</span>
               </li>
               <li class="flex items-start gap-3">
                 <span class="text-2xl">4️⃣</span>
@@ -115,16 +115,11 @@ function renderGameScreen(): string {
   const current = state.shuffledWords[state.currentIndex];
   const progress = (state.currentIndex / state.shuffledWords.length) * 100;
   const timerColor = state.timeLeft <= 10 ? 'text-red-400 animate-pulse' : 'text-green-400';
-  const currentWord = current.word;
-
-  // 检查当前单词是否已被标记
-  const isCorrect = state.correctWords.includes(currentWord);
-  const isWrong = state.wrongWords.includes(currentWord);
 
   return `
     <div class="min-h-screen bg-gradient-to-br from-indigo-800 via-purple-800 to-pink-800 flex flex-col items-center justify-center p-4">
       <!-- 顶部信息 -->
-      <div class="w-full max-w-3xl mb-6">
+      <div class="w-full max-w-4xl mb-6">
         <div class="flex justify-between items-center text-white mb-3">
           <div class="text-xl">
             <span class="opacity-70">单词</span>
@@ -141,7 +136,7 @@ function renderGameScreen(): string {
       </div>
 
       <!-- 单词卡片 -->
-      <div class="bg-white/15 backdrop-blur-xl rounded-3xl p-12 shadow-2xl border border-white/20 text-center">
+      <div class="bg-white/15 backdrop-blur-xl rounded-3xl p-12 shadow-2xl border border-white/20 text-center w-full max-w-4xl">
         <p class="text-purple-200 text-xl mb-6">这个单词是：</p>
 
         <div class="mb-6">
@@ -163,47 +158,37 @@ function renderGameScreen(): string {
         </div>
       </div>
 
-      <!-- 对错按钮 -->
-      <div class="mt-6 flex justify-center gap-6">
-        <button
-          id="correct-btn"
-          class="bg-green-500 hover:bg-green-600 ${isCorrect ? 'ring-4 ring-green-300' : ''} text-white text-2xl font-bold py-5 px-12 rounded-xl shadow-lg transition-all hover:scale-105"
-        >
-          ✓ 对
-        </button>
-        <button
-          id="wrong-btn"
-          class="bg-red-500 hover:bg-red-600 ${isWrong ? 'ring-4 ring-red-300' : ''} text-white text-2xl font-bold py-5 px-12 rounded-xl shadow-lg transition-all hover:scale-105"
-        >
-          ✗ 错
-        </button>
-      </div>
-
-      <!-- 当前统计 -->
-      <div class="mt-4 text-white flex gap-6 text-lg">
-        <span class="text-green-400">✓ 对: ${state.correctWords.length}</span>
-        <span class="text-red-400">✗ 错: ${state.wrongWords.length}</span>
-      </div>
-
-      <!-- 底部按钮 -->
-      <div class="mt-8 w-full max-w-3xl flex justify-between items-center">
+      <!-- 底部按钮区域 -->
+      <div class="mt-8 w-full max-w-4xl flex justify-between items-center">
+        <!-- 左边：翻译按钮 -->
         <button
           id="translate-btn"
           class="bg-blue-500 hover:bg-blue-600 text-white text-xl font-bold py-4 px-8 rounded-xl shadow-lg transition-all hover:scale-105"
         >
           📖 显示翻译
         </button>
-        <button
-          id="skip-btn"
-          class="bg-white/20 hover:bg-white/30 text-white text-xl font-bold py-4 px-8 rounded-xl border border-white/30 transition-all hover:scale-105"
-        >
-          跳过 →
-        </button>
+
+        <!-- 右边：对错按钮 -->
+        <div class="flex gap-4">
+          <button
+            id="correct-btn"
+            class="bg-green-500 hover:bg-green-600 text-white text-2xl font-bold py-5 px-10 rounded-xl shadow-lg transition-all hover:scale-105"
+          >
+            ✓ 对
+          </button>
+          <button
+            id="wrong-btn"
+            class="bg-red-500 hover:bg-red-600 text-white text-2xl font-bold py-5 px-10 rounded-xl shadow-lg transition-all hover:scale-105"
+          >
+            ✗ 错
+          </button>
+        </div>
       </div>
 
-      <!-- 提示 -->
-      <div class="mt-6 text-purple-200 text-center">
-        <p class="text-sm opacity-70">描述者开始描述吧！</p>
+      <!-- 当前统计 -->
+      <div class="mt-4 text-white flex gap-6 text-lg">
+        <span class="text-green-400">✓ 对: ${state.correctWords.length}</span>
+        <span class="text-red-400">✗ 错: ${state.wrongWords.length}</span>
       </div>
     </div>
   `;
@@ -234,12 +219,9 @@ function attachStartListeners(): void {
 }
 
 function attachGameListeners(): void {
-  const skipBtn = document.getElementById('skip-btn');
   const translateBtn = document.getElementById('translate-btn');
   const correctBtn = document.getElementById('correct-btn');
   const wrongBtn = document.getElementById('wrong-btn');
-
-  skipBtn?.addEventListener('click', skipWord);
 
   translateBtn?.addEventListener('click', () => {
     state.showTranslation = !state.showTranslation;
@@ -250,46 +232,46 @@ function attachGameListeners(): void {
     }
   });
 
-  correctBtn?.addEventListener('click', () => markWord(true));
-  wrongBtn?.addEventListener('click', () => markWord(false));
+  correctBtn?.addEventListener('click', () => {
+    markAndNext(true);
+  });
+
+  wrongBtn?.addEventListener('click', () => {
+    markAndNext(false);
+  });
 }
 
-// 标记对错
-function markWord(isCorrect: boolean): void {
+// 标记对错并跳转
+function markAndNext(isCorrect: boolean): void {
   const currentWord = state.shuffledWords[state.currentIndex].word;
 
   if (isCorrect) {
-    // 如果已标记为错，先移除
     state.wrongWords = state.wrongWords.filter(w => w !== currentWord);
-    // 如果还没标记为对，添加
     if (!state.correctWords.includes(currentWord)) {
       state.correctWords.push(currentWord);
     }
   } else {
-    // 如果已标记为对，先移除
     state.correctWords = state.correctWords.filter(w => w !== currentWord);
-    // 如果还没标记为错，添加
     if (!state.wrongWords.includes(currentWord)) {
       state.wrongWords.push(currentWord);
     }
   }
 
-  // 更新按钮样式和统计显示
-  const correctBtn = document.getElementById('correct-btn');
-  const wrongBtn = document.getElementById('wrong-btn');
-  const statsDiv = document.querySelector('.mt-4.text-white.flex.gap-6');
+  nextWord();
+}
 
-  if (correctBtn) {
-    correctBtn.className = `bg-green-500 hover:bg-green-600 ${state.correctWords.includes(currentWord) ? 'ring-4 ring-green-300' : ''} text-white text-2xl font-bold py-5 px-12 rounded-xl shadow-lg transition-all hover:scale-105`;
-  }
-  if (wrongBtn) {
-    wrongBtn.className = `bg-red-500 hover:bg-red-600 ${state.wrongWords.includes(currentWord) ? 'ring-4 ring-red-300' : ''} text-white text-2xl font-bold py-5 px-12 rounded-xl shadow-lg transition-all hover:scale-105`;
-  }
-  if (statsDiv) {
-    statsDiv.innerHTML = `
-      <span class="text-green-400">✓ 对: ${state.correctWords.length}</span>
-      <span class="text-red-400">✗ 错: ${state.wrongWords.length}</span>
-    `;
+// 下一题
+function nextWord(): void {
+  state.currentIndex++;
+  state.showTranslation = false;
+  if (state.currentIndex >= state.shuffledWords.length) {
+    endGame();
+  } else {
+    const app = document.getElementById('app');
+    if (app) {
+      app.innerHTML = renderGameScreen();
+      attachGameListeners();
+    }
   }
 }
 
@@ -312,7 +294,6 @@ function startTimer(): void {
   state.timer = window.setInterval(() => {
     state.timeLeft--;
 
-    // 更新计时器显示
     const timerEl = document.querySelector('.text-3xl.font-bold');
     if (timerEl) {
       timerEl.textContent = `${state.timeLeft}s`;
@@ -323,21 +304,6 @@ function startTimer(): void {
       endGame();
     }
   }, 1000);
-}
-
-// 跳过
-function skipWord(): void {
-  state.currentIndex++;
-  state.showTranslation = false;
-  if (state.currentIndex >= state.shuffledWords.length) {
-    endGame();
-  } else {
-    const app = document.getElementById('app');
-    if (app) {
-      app.innerHTML = renderGameScreen();
-      attachGameListeners();
-    }
-  }
 }
 
 // 结束游戏
